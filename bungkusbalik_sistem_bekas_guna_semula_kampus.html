@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BungkusBalik — Sistem Bekas Guna Semula Kampus</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pustaka Html5-QRCode untuk imbasan kamera & fail gambar sebenar -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Tone.js untuk kesan bunyi maklum balas imbasan & ganjaran -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Font Inter & Plus Jakarta Sans -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-image: radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.14) 0%, transparent 45%),
+                        radial-gradient(circle at 85% 85%, rgba(13, 148, 136, 0.14) 0%, transparent 45%);
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* Animasi kemasukan panel */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-panel {
+      animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Animasi garisan laser pengimbas QR */
+    @keyframes scanLaser {
+      0%, 100% {
+        top: 12%;
+        opacity: 0.45;
+      }
+      50% {
+        top: 84%;
+        opacity: 1;
+      }
+    }
+    .scan-laser-line {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      height: 2.5px;
+      background: linear-gradient(90deg, transparent, #34d399, #a7f3d0, #34d399, transparent);
+      box-shadow: 0 0 12px #10b981, 0 0 24px #34d399;
+      border-radius: 999px;
+      animation: scanLaser 2.2s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* Gaya kotak pengimbas kamera */
+    #qr-reader {
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #091512;
+      display: none;
+    }
+    #qr-reader.active {
+      display: block;
+    }
+    #qr-reader video {
+      border-radius: 18px;
+      object-fit: cover;
+    }
+
+    /* Corak halus pada kad ahli */
+    .eco-card-pattern {
+      background-color: #064e3b;
+      background-image:
+        radial-gradient(circle at 90% 10%, rgba(52, 211, 153, 0.32) 0%, transparent 50%),
+        radial-gradient(circle at 10% 90%, rgba(16, 185, 129, 0.25) 0%, transparent 45%),
+        linear-gradient(135deg, #065f46 0%, #0f766e 55%, #047857 100%);
+    }
+
+    /* Gaya tiket baucar berlubang */
+    .voucher-ticket {
+      position: relative;
+      background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 100%);
+    }
+    .voucher-ticket::before,
+    .voucher-ticket::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      background-color: #ffffff;
+      border: 1px solid #d1fae5;
+      border-radius: 9999px;
+      transform: translateY(-50%);
+    }
+    .voucher-ticket::before {
+      left: -8px;
+    }
+    .voucher-ticket::after {
+      right: -8px;
+    }
+
+    /* Scrollbar kemas */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #a7f3d0;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="bg-emerald-50/90 text-slate-900 min-h-screen flex justify-center items-start sm:py-6 sm:px-3 selection:bg-emerald-200 selection:text-emerald-950">
+
+  <!-- Bingkai Utama Mudah Alih -->
+  <div class="w-full max-w-[430px] min-h-screen sm:min-h-[calc(100vh-3rem)] bg-slate-50/70 backdrop-blur-md sm:rounded-[32px] shadow-2xl shadow-emerald-950/15 border-0 sm:border sm:border-white flex flex-col overflow-hidden relative">
+
+    <!-- Kotak Toast Popup Terapung (Auto-hide) -->
+    <div id="globalFeedback" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[395px] pointer-events-none transition-all duration-300"></div>
+
+    <!-- Header Atas dengan Lengkung Moden -->
+    <header class="eco-card-pattern text-white px-5 pt-5 pb-7 relative overflow-hidden">
+      <!-- Hiasan bulatan cahaya -->
+      <div class="w-36 h-36 rounded-full bg-emerald-300/10 blur-xl absolute -top-12 -right-10 pointer-events-none"></div>
+
+      <div class="flex items-center justify-between gap-3 relative z-10">
+        <div class="flex items-center gap-3">
+          <!-- Logo SVG Daun & Bekas -->
+          <div class="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shadow-lg shadow-emerald-950/20">
+            <svg class="w-6 h-6 text-emerald-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+              <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg font-extrabold tracking-tight leading-none">BungkusBalik</h1>
+              <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-400/20 text-emerald-100 border border-emerald-300/30 px-2 py-0.5 rounded-full">
+                Kampus
+              </span>
+            </div>
+            <p class="text-xs text-emerald-100/90 mt-1">Ekosistem Bekas Guna Semula Pintar</p>
+          </div>
+        </div>
+
+        <button id="logoutBtn" onclick="logoutStudent()" style="display: none;"
+          class="bg-white/15 hover:bg-white/25 active:scale-95 transition text-white border border-white/25 rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer backdrop-blur-sm">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bar Navigasi 3 Tab Terapung -->
+    <div class="px-4 -mt-4 relative z-20">
+      <nav class="grid grid-cols-3 bg-white/95 backdrop-blur-md border border-emerald-100/90 shadow-lg shadow-emerald-950/5 rounded-2xl p-1.5 gap-1" aria-label="Navigasi Utama">
+        <button id="tabBtn1" onclick="switchTab(1)"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 bg-gradient-to-r from-teal-700 to-emerald-600 text-white shadow-md shadow-teal-800/20 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>Akaun &amp; Imbas</span>
+        </button>
+
+        <button id="tabBtn2" onclick="switchTab(2)"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-1 text-slate-600 hover:bg-emerald-50 cursor-pointer relative">
+          <div class="relative">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+            </svg>
+            <span id="navBadgeCount" style="display: none;" class="absolute -top-1.5 -right-2.5 bg-amber-500 text-white text-[9px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center shadow">0</span>
+          </div>
+          <span>Bekas Aktif</span>
+        </button>
+
+        <button id="tabBtn3" onclick="switchTab(3)"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-1 text-slate-600 hover:bg-emerald-50 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+          </svg>
+          <span>Ganjaran</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Kandungan Utama -->
+    <main class="flex-1 p-4 sm:p-5 overflow-y-auto flex flex-col gap-4">
+
+      <!-- ========================================== -->
+      <!-- TAB 1: AKAUN PELAJAR & PENGIMBAS QR        -->
+      <!-- ========================================== -->
+      <section id="tab1" class="flex flex-col gap-4 animate-panel">
+
+        <!-- Bahagian Login / Signup (Dipaparkan sebelum log masuk) -->
+        <div id="authSection" class="bg-white border border-emerald-100 rounded-3xl p-5 shadow-sm">
+          <div class="text-center mb-4">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-100 text-teal-800 mb-2">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+              </svg>
+            </div>
+            <h2 class="text-base font-extrabold text-slate-900">Portal Pelajar BungkusBalik</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Daftar atau log masuk menggunakan No. Matriks anda</p>
+          </div>
+
+          <div class="grid grid-cols-2 bg-slate-100 rounded-xl p-1 gap-1 mb-4">
+            <button id="modeLoginBtn" onclick="setAuthMode('login')"
+              class="py-2 rounded-lg text-xs font-bold transition bg-white text-teal-800 shadow-sm cursor-pointer">
+              Log Masuk
+            </button>
+            <button id="modeSignupBtn" onclick="setAuthMode('signup')"
+              class="py-2 rounded-lg text-xs font-bold transition text-slate-500 hover:text-slate-800 cursor-pointer">
+              Daftar Akaun
+            </button>
+          </div>
+
+          <!-- Borang Log Masuk -->
+          <form id="loginForm" onsubmit="handleLogin(event)" class="flex flex-col gap-3.5">
+            <div>
+              <label for="loginMatriks" class="block text-xs font-semibold text-slate-700 mb-1">No. Matriks</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-slate-400">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="13" y2="12"/></svg>
+                </span>
+                <input type="text" id="loginMatriks" placeholder="Contoh: 2025123456" required
+                  class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 transition" />
+              </div>
+            </div>
+            <div>
+              <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Kata Laluan</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-3 flex items-center text-slate-400">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input type="password" id="loginPassword" placeholder="Masukkan kata laluan" required
+                  class="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 transition" />
+              </div>
+            </div>
+            <button type="submit"
+              class="w-full mt-1 bg-gradient-to-r from-teal-700 to-emerald-600 hover:from-teal-800 hover:to-emerald-700 active:scale-[0.99] transition text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-teal-800/20 cursor-pointer">
+              Log Masuk Sekarang
+            </button>
+          </form>
+
+          <!-- Borang Daftar Akaun -->
+          <form id="signupForm" onsubmit="handleSignup(event)" style="display: none;" class="flex flex-col gap-3.5">
+            <div>
+              <label for="signupName" class="block text-xs font-semibold text-slate-700 mb-1">Nama Penuh Pelajar</label>
+              <input type="text" id="signupName" placeholder="Masukkan nama penuh" required
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 transition" />
+            </div>
+            <div>
+              <label for="signupMatriks" class="block text-xs font-semibold text-slate-700 mb-1">No. Matriks</label>
+              <input type="text" id="signupMatriks" placeholder="Masukkan no. matriks unik" required
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 transition" />
+            </div>
+            <div>
+              <label for="signupPassword" class="block text-xs font-semibold text-slate-700 mb-1">Cipta Kata Laluan</label>
+              <input type="password" id="signupPassword" placeholder="Minimum 6 aksara" minlength="6" required
+                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 transition" />
+            </div>
+            <button type="submit"
+              class="w-full mt-1 bg-gradient-to-r from-teal-700 to-emerald-600 hover:from-teal-800 hover:to-emerald-700 active:scale-[0.99] transition text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-teal-800/20 cursor-pointer">
+              Daftar &amp; Simpan Akaun
+            </button>
+          </form>
+        </div>
+
+        <!-- Hab Pelajar & Kamera QR (Dipaparkan selepas log masuk) -->
+        <div id="studentHubSection" style="display: none;" class="flex flex-col gap-4">
+
+          <!-- Kad Keahlian Digital Pelajar -->
+          <div class="eco-card-pattern text-white rounded-3xl p-5 shadow-lg shadow-emerald-950/15 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-3">
+                <div id="profileAvatar" class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center font-extrabold text-base text-white">
+                  BB
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span id="ecoTierBadge" class="text-[10px] font-bold uppercase tracking-wider bg-emerald-300/25 text-emerald-100 px-2 py-0.5 rounded-full">
+                      Eco-Starter
+                    </span>
+                  </div>
+                  <div id="profileName" class="text-base font-extrabold tracking-tight mt-0.5">-</div>
+                  <div id="profileMatriks" class="text-xs text-emerald-100/85">No. Matriks: -</div>
+                </div>
+              </div>
+
+              <div class="text-right bg-black/15 backdrop-blur-sm border border-white/15 rounded-2xl px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-emerald-200 font-semibold">EcoPoints</div>
+                <div id="profilePointsBig" class="text-xl font-extrabold text-white leading-tight">0</div>
+              </div>
+            </div>
+
+            <!-- Bar Kemajuan Ganjaran Seterusnya -->
+            <div class="bg-black/15 rounded-2xl p-3 border border-white/10">
+              <div class="flex justify-between text-[11px] text-emerald-100 mb-1.5">
+                <span id="nextRewardLabel">Sasaran ganjaran: 100 pts</span>
+                <span id="nextRewardPercent" class="font-bold">0%</span>
+              </div>
+              <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden">
+                <div id="ecoProgressBar" class="h-full bg-gradient-to-r from-emerald-300 to-lime-300 rounded-full transition-all duration-500" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Statistik Ringkas -->
+            <div class="grid grid-cols-2 gap-2.5 mt-3">
+              <button onclick="switchTab(2)" class="bg-white/10 hover:bg-white/15 transition border border-white/15 rounded-2xl p-3 text-left cursor-pointer">
+                <div class="text-[11px] text-emerald-100/85">Bekas Aktif</div>
+                <div class="flex items-baseline justify-between mt-0.5">
+                  <span id="homeActiveCount" class="text-xl font-extrabold text-white">0</span>
+                  <span class="text-[10px] text-emerald-200 font-semibold">Lihat &rarr;</span>
+                </div>
+              </button>
+              <button onclick="switchTab(3)" class="bg-white/10 hover:bg-white/15 transition border border-white/15 rounded-2xl p-3 text-left cursor-pointer">
+                <div class="text-[11px] text-emerald-100/85">Telah Dipulangkan</div>
+                <div class="flex items-baseline justify-between mt-0.5">
+                  <span id="homeReturnedCount" class="text-xl font-extrabold text-white">0</span>
+                  <span class="text-[10px] text-emerald-200 font-semibold">Impak &rarr;</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Kad Pengimbas Kamera QR Sebenar -->
+          <div class="bg-white border border-emerald-100 rounded-3xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-1.5">
+              <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                Pengimbas QR Kamera Sebenar
+              </h2>
+              <span class="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">4 Kod Rasmi</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed">
+              Imbas kod QR pada bekas (<strong>BEKAS 001–003</strong>) untuk meminjam atau kod <strong>STESEN PULANGAN</strong> untuk mengembalikan bekas.
+            </p>
+
+            <div class="flex flex-col gap-2.5 mt-3.5">
+              <button id="toggleCameraBtn" onclick="toggleCameraScanner()"
+                class="w-full bg-gradient-to-r from-teal-700 to-emerald-600 hover:from-teal-800 hover:to-emerald-700 active:scale-[0.99] transition text-white font-bold text-sm py-3.5 rounded-2xl shadow-md shadow-teal-800/20 flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
+                </svg>
+                <span id="toggleCameraLabel">Aktifkan Kamera QR</span>
+              </button>
+
+              <!-- Bekas Kamera dengan Animasi Laser -->
+              <div class="relative rounded-2xl overflow-hidden">
+                <div id="scannerLaser" class="scan-laser-line" style="display: none;"></div>
+                <div id="qr-reader" class="border-2 border-teal-500/40 min-h-[230px]"></div>
+              </div>
+
+              <!-- Muat Naik Gambar QR Alternatif -->
+              <div class="pt-1">
+                <label for="qrFileInput"
+                  class="w-full bg-emerald-50/80 hover:bg-emerald-100/80 active:scale-[0.99] transition text-teal-900 border border-emerald-200/80 font-semibold text-xs py-2.5 px-3.5 rounded-xl flex items-center justify-center gap-2 cursor-pointer">
+                  <svg class="w-4 h-4 text-teal-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+                  </svg>
+                  <span>Muat Naik Gambar Kod QR</span>
+                </label>
+                <input type="file" id="qrFileInput" accept="image/*" onchange="handleQrFileUpload(event)" class="hidden" />
+              </div>
+
+              <!-- Pintasan Simulasi Imbasan QR Rasmi untuk Ujian Pantas -->
+              <div class="pt-2 border-t border-slate-100">
+                <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Simulasi Imbasan Kod Rasmi</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="processScannedCode('BEKAS 001')"
+                    class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-bold text-slate-700 hover:text-teal-800 transition cursor-pointer text-left">
+                    + Pinjam BEKAS 001
+                  </button>
+                  <button onclick="processScannedCode('BEKAS 002')"
+                    class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-bold text-slate-700 hover:text-teal-800 transition cursor-pointer text-left">
+                    + Pinjam BEKAS 002
+                  </button>
+                  <button onclick="processScannedCode('BEKAS 003')"
+                    class="py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-bold text-slate-700 hover:text-teal-800 transition cursor-pointer text-left">
+                    + Pinjam BEKAS 003
+                  </button>
+                  <button onclick="processScannedCode('STESEN PULANGAN')"
+                    class="py-2 px-2.5 rounded-xl bg-teal-50/80 hover:bg-teal-100 border border-teal-200 text-xs font-bold text-teal-900 transition cursor-pointer text-left">
+                    &#8634; Stesen Pulangan
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 2: BEKAS AKTIF                         -->
+      <!-- ========================================== -->
+      <section id="tab2" style="display: none;" class="flex-col gap-3 animate-panel">
+        <div id="tab2LoginPrompt" class="bg-white border border-emerald-100 rounded-3xl p-6 text-center text-xs text-slate-500">
+          Sila log masuk di tab <strong class="text-slate-700">Akaun &amp; Imbas</strong> untuk melihat senarai bekas aktif anda.
+        </div>
+        <div id="activeLoansContainer" style="display: none;" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- TAB 3: GANJARAN & IMPAK                    -->
+      <!-- ========================================== -->
+      <section id="tab3" style="display: none;" class="flex-col gap-4 animate-panel">
+        <div id="tab3LoginPrompt" class="bg-white border border-emerald-100 rounded-3xl p-6 text-center text-xs text-slate-500">
+          Sila log masuk di tab <strong class="text-slate-700">Akaun &amp; Imbas</strong> untuk melihat EcoPoints, ganjaran, dan impak kelestarian anda.
+        </div>
+
+        <div id="rewardsImpactContainer" style="display: none;" class="flex flex-col gap-4">
+          <!-- Kad Impak Kelestarian -->
+          <div class="bg-white border border-emerald-100 rounded-3xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-extrabold text-slate-900">Impak Kelestarian Anda</h2>
+              <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Kampus Hijau</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-gradient-to-br from-emerald-50 to-teal-50/60 border border-emerald-100 rounded-2xl p-3.5">
+                <div class="w-8 h-8 rounded-xl bg-teal-700/10 text-teal-800 flex items-center justify-center mb-2">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <div id="impactReturned" class="text-2xl font-extrabold text-teal-900">0</div>
+                <div class="text-[11px] text-slate-600 font-medium mt-0.5">Bekas Dipulangkan</div>
+              </div>
+
+              <div class="bg-gradient-to-br from-green-50 to-emerald-50/60 border border-green-100 rounded-2xl p-3.5">
+                <div class="w-8 h-8 rounded-xl bg-green-700/10 text-green-800 flex items-center justify-center mb-2">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>
+                </div>
+                <div id="impactPlastic" class="text-2xl font-extrabold text-green-800">0 unit</div>
+                <div class="text-[11px] text-slate-600 font-medium mt-0.5">Plastik Dielakkan</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Senarai Tebusan EcoPoints -->
+          <div class="bg-white border border-emerald-100 rounded-3xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3.5">
+              <h2 class="text-sm font-extrabold text-slate-900">Tebusan EcoPoints</h2>
+              <span class="text-xs font-extrabold text-teal-800 bg-emerald-100 px-3 py-1 rounded-full">
+                Baki: <span id="rewardCurrentPoints">0</span> pts
+              </span>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <div class="flex justify-between items-center gap-3 p-3.5 border border-emerald-100 rounded-2xl bg-slate-50/60 hover:bg-emerald-50/40 transition">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 font-extrabold text-xs flex items-center justify-center shrink-0">
+                    RM1
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-slate-800">Diskaun RM1 Air / Makanan</div>
+                    <div class="text-xs font-semibold text-teal-700 mt-0.5">100 EcoPoints</div>
+                  </div>
+                </div>
+                <button id="redeem100Btn" onclick="redeemReward(100, 'Diskaun RM1 Air/Makanan', 'BB-RM1')"
+                  class="bg-teal-700 hover:bg-teal-800 active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold px-3.5 py-2.5 rounded-xl transition cursor-pointer shadow-sm">
+                  Tebus
+                </button>
+              </div>
+
+              <div class="flex justify-between items-center gap-3 p-3.5 border border-emerald-100 rounded-2xl bg-slate-50/60 hover:bg-emerald-50/40 transition">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-xs flex items-center justify-center shrink-0">
+                    RM3
+                  </div>
+                  <div>
+                    <div class="text-sm font-bold text-slate-800">Baucar Tunai RM3 Kafeteria</div>
+                    <div class="text-xs font-semibold text-teal-700 mt-0.5">250 EcoPoints</div>
+                  </div>
+                </div>
+                <button id="redeem250Btn" onclick="redeemReward(250, 'Baucar RM3 Kafeteria', 'BB-RM3')"
+                  class="bg-teal-700 hover:bg-teal-800 active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold px-3.5 py-2.5 rounded-xl transition cursor-pointer shadow-sm">
+                  Tebus
+                </button>
+              </div>
+            </div>
+
+            <!-- Rekod Baucar Ditebus -->
+            <div class="mt-5 pt-4 border-t border-slate-100">
+              <h3 class="text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-2.5">Baucar Ditebus Anda</h3>
+              <div id="voucherList" class="flex flex-col gap-2.5"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    /**
+     * BungkusBalik — Logik Utama Aplikasi Kampus
+     * Menyokong pendaftaran/log masuk pelajar, pengimbasan QR kamera & fail gambar,
+     * pengurusan pinjaman bekas 24 jam, mata EcoPoints, dan penebusan baucar.
+     */
+
+    // Kunci penyimpanan tempatan dan pemalar sistem
+    const STORAGE_USERS_KEY = "bungkusbalik_users_v1";
+    const STORAGE_SESSION_KEY = "bungkusbalik_session_matriks_v1";
+    const POINTS_PER_RETURN = 20;
+    const LOAN_WINDOW_HOURS = 24;
+
+    // Memori sandaran jika pelayar menyekat localStorage
+    let memoryUsers = {};
+    let memorySession = null;
+
+    // Katalog 3 bekas rasmi sistem
+    const CONTAINER_CATALOG = {
+      "BEKAS 001": {
+        id: "BEKAS 001",
+        label: "QR PINJAM #1 — BEKAS 001",
+        location: "Kafeteria Utama"
+      },
+      "BEKAS 002": {
+        id: "BEKAS 002",
+        label: "QR PINJAM #2 — BEKAS 002",
+        location: "Kafeteria Utama"
+      },
+      "BEKAS 003": {
+        id: "BEKAS 003",
+        label: "QR PINJAM #3 — BEKAS 003",
+        location: "Kafeteria Utama"
+      }
+    };
+
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let isProcessingScan = false;
+    let countdownInterval = null;
+    let toastTimer = null;
+
+    // Penapis keselamatan HTML bagi mengelakkan suntikan skrip (XSS)
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Kesan bunyi lembut menggunakan Tone.js (tanpa URL luar)
+    function playToneFeedback(type = "success") {
+      try {
+        if (!window.Tone) return;
+        const synth = new Tone.Synth({
+          oscillator: { type: "sine" },
+          envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+        }).toDestination();
+
+        if (type === "success") {
+          synth.triggerAttackRelease("C5", "16n");
+          setTimeout(() => synth.triggerAttackRelease("G5", "16n"), 90);
+        } else {
+          synth.triggerAttackRelease("A3", "16n");
+        }
+      } catch (err) {
+        // Abaikan ralat audio jika konteks audio belum dibenarkan oleh pelayar
+      }
+    }
+
+    function getUsers() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_USERS_KEY);
+        return raw ? JSON.parse(raw) : memoryUsers;
+      } catch (err) {
+        return memoryUsers;
+      }
+    }
+
+    function saveUsers(users) {
+      memoryUsers = users;
+      try {
+        window.localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+      } catch (err) {
+        // Gunakan memori sandaran jika penyimpanan penuh atau disekat
+      }
+    }
+
+    function getCurrentMatriks() {
+      try {
+        return window.localStorage.getItem(STORAGE_SESSION_KEY) || memorySession;
+      } catch (err) {
+        return memorySession;
+      }
+    }
+
+    function setCurrentMatriks(matriks) {
+      memorySession = matriks;
+      try {
+        if (matriks) {
+          window.localStorage.setItem(STORAGE_SESSION_KEY, matriks);
+        } else {
+          window.localStorage.removeItem(STORAGE_SESSION_KEY);
+        }
+      } catch (err) {
+        // Gunakan memori sandaran
+      }
+    }
+
+    function getCurrentUser() {
+      const matriks = getCurrentMatriks();
+      if (!matriks) return null;
+      const users = getUsers();
+      return users[matriks] || null;
+    }
+
+    // Mengemas kini rekod pengguna semasa secara atomik dan menyimpannya
+    function updateCurrentUser(mutatorFn) {
+      try {
+        const matriks = getCurrentMatriks();
+        if (!matriks) return false;
+        const users = getUsers();
+        const current = users[matriks];
+        if (!current) return false;
+
+        // Pastikan struktur tatasusunan wujud
+        current.activeLoans = Array.isArray(current.activeLoans) ? current.activeLoans : [];
+        current.vouchers = Array.isArray(current.vouchers) ? current.vouchers : [];
+        current.points = Number(current.points) || 0;
+        current.returnedCount = Number(current.returnedCount) || 0;
+        current.plasticSaved = Number(current.plasticSaved) || 0;
+
+        mutatorFn(current);
+        users[matriks] = current;
+        saveUsers(users);
+        return true;
+      } catch (err) {
+        showFeedback("Ralat menyimpan perubahan akaun.", "error");
+        return false;
+      }
+    }
+
+    function showFeedback(message, type = "success", duration = 2800) {
+      const box = document.getElementById("globalFeedback");
+      if (!box) return;
+
+      let styles = "bg-emerald-950/95 text-emerald-50 border-emerald-400/40";
+      let iconBg = "bg-emerald-500 text-white";
+      let icon = "&#10003;";
+      if (type === "error") {
+        styles = "bg-red-950/95 text-red-50 border-red-400/40";
+        iconBg = "bg-red-500 text-white";
+        icon = "!";
+      } else if (type === "warning") {
+        styles = "bg-amber-950/95 text-amber-50 border-amber-400/40";
+        iconBg = "bg-amber-500 text-white";
+        icon = "&#9888;";
+      }
+
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+      }
+
+      box.innerHTML = `
+        <div class="p-3.5 rounded-2xl border text-xs font-medium leading-relaxed flex items-center gap-2.5 shadow-xl backdrop-blur-md animate-panel pointer-events-auto ${styles}">
+          <span class="w-5 h-5 rounded-full ${iconBg} flex items-center justify-center font-extrabold shrink-0 text-[11px]">${icon}</span>
+          <span class="flex-1">${escapeHtml(message)}</span>
+        </div>
+      `;
+
+      toastTimer = setTimeout(() => {
+        clearFeedback();
+      }, duration);
+    }
+
+    function clearFeedback() {
+      if (toastTimer) {
+        clearTimeout(toastTimer);
+        toastTimer = null;
+      }
+      const box = document.getElementById("globalFeedback");
+      if (box) box.innerHTML = "";
+    }
+
+    function formatDateTime(isoString) {
+      const date = new Date(isoString);
+      if (Number.isNaN(date.getTime())) return "-";
+      return date.toLocaleString("ms-MY", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getRemainingStats(borrowedAtIso) {
+      const totalMs = LOAN_WINDOW_HOURS * 60 * 60 * 1000;
+      const dueMs = new Date(borrowedAtIso).getTime() + totalMs;
+      const diffMs = dueMs - Date.now();
+      const pct = Math.max(0, Math.min(100, (diffMs / totalMs) * 100));
+
+      if (diffMs <= 0) {
+        return { label: "Melebihi had 24 jam", pct: 0, overdue: true };
+      }
+
+      const hrs = Math.floor(diffMs / (1000 * 60 * 60));
+      const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      const secs = Math.floor((diffMs % (1000 * 60)) / 1000);
+      return {
+        label: `${hrs}j ${mins}m ${secs}s berbaki`,
+        pct,
+        overdue: false
+      };
+    }
+
+    // Penukaran antara 3 tab utama
+    function switchTab(tabNumber) {
+      [1, 2, 3].forEach((num) => {
+        const btn = document.getElementById(`tabBtn${num}`);
+        const panel = document.getElementById(`tab${num}`);
+        if (!btn || !panel) return;
+        if (num === tabNumber) {
+          btn.className = "tab-btn py-2.5 px-2 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center gap-1 bg-gradient-to-r from-teal-700 to-emerald-600 text-white shadow-md shadow-teal-800/20 cursor-pointer";
+          panel.style.display = "flex";
+        } else {
+          btn.className = "tab-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition-all flex flex-col items-center justify-center gap-1 text-slate-600 hover:bg-emerald-50 cursor-pointer relative";
+          panel.style.display = "none";
+        }
+      });
+
+      if (tabNumber !== 1 && isCameraRunning) {
+        stopCameraScanner();
+      }
+      renderUI();
+    }
+
+    // Penukaran borang Login / Signup
+    function setAuthMode(mode) {
+      const isLogin = mode === "login";
+      const loginBtn = document.getElementById("modeLoginBtn");
+      const signupBtn = document.getElementById("modeSignupBtn");
+
+      loginBtn.className = isLogin
+        ? "py-2 rounded-lg text-xs font-bold transition bg-white text-teal-800 shadow-sm cursor-pointer"
+        : "py-2 rounded-lg text-xs font-bold transition text-slate-500 hover:text-slate-800 cursor-pointer";
+
+      signupBtn.className = !isLogin
+        ? "py-2 rounded-lg text-xs font-bold transition bg-white text-teal-800 shadow-sm cursor-pointer"
+        : "py-2 rounded-lg text-xs font-bold transition text-slate-500 hover:text-slate-800 cursor-pointer";
+
+      document.getElementById("loginForm").style.display = isLogin ? "flex" : "none";
+      document.getElementById("signupForm").style.display = isLogin ? "none" : "flex";
+      clearFeedback();
+    }
+
+    // Pendaftaran pelajar baharu menggunakan No. Matriks
+    function handleSignup(event) {
+      event.preventDefault();
+      try {
+        const name = document.getElementById("signupName").value.trim();
+        const matriks = document.getElementById("signupMatriks").value.trim().toUpperCase();
+        const password = document.getElementById("signupPassword").value;
+
+        if (!name || !matriks || password.length < 6) {
+          showFeedback("Sila lengkapkan semua maklumat dengan kata laluan sekurang-kurangnya 6 aksara.", "error");
+          playToneFeedback("error");
+          return;
+        }
+
+        const users = getUsers();
+        if (users[matriks]) {
+          showFeedback(`No. Matriks ${matriks} telah berdaftar. Sila log masuk.`, "error");
+          playToneFeedback("error");
+          return;
+        }
+
+        users[matriks] = {
+          name,
+          matriks,
+          password,
+          points: 0,
+          returnedCount: 0,
+          plasticSaved: 0,
+          activeLoans: [],
+          vouchers: []
+        };
+
+        saveUsers(users);
+        setCurrentMatriks(matriks);
+        document.getElementById("signupForm").reset();
+        playToneFeedback("success");
+        showFeedback(`Akaun berjaya didaftarkan untuk ${name} (${matriks}).`, "success");
+        renderUI();
+      } catch (err) {
+        showFeedback("Gagal mendaftar akaun. Sila cuba semula.", "error");
+      }
+    }
+
+    // Log masuk pelajar menggunakan No. Matriks & Kata Laluan
+    function handleLogin(event) {
+      event.preventDefault();
+      try {
+        const matriks = document.getElementById("loginMatriks").value.trim().toUpperCase();
+        const password = document.getElementById("loginPassword").value;
+
+        const users = getUsers();
+        const account = users[matriks];
+
+        if (!account || account.password !== password) {
+          showFeedback("No. Matriks atau kata laluan tidak sah.", "error");
+          playToneFeedback("error");
+          return;
+        }
+
+        setCurrentMatriks(matriks);
+        document.getElementById("loginForm").reset();
+        playToneFeedback("success");
+        showFeedback(`Selamat datang kembali, ${account.name}!`, "success");
+        renderUI();
+      } catch (err) {
+        showFeedback("Ralat semasa log masuk. Sila cuba semula.", "error");
+      }
+    }
+
+    function logoutStudent() {
+      stopCameraScanner();
+      setCurrentMatriks(null);
+      showFeedback("Anda telah log keluar daripada akaun.", "success");
+      renderUI();
+    }
+
+    // Mengecam kandungan teks daripada 4 QR rasmi
+    function parseQrPayload(rawText) {
+      const normalized = (rawText || "").trim().toUpperCase();
+
+      if (
+        normalized.includes("STESEN PULANGAN") ||
+        normalized.includes("STESEN_PULANG") ||
+        normalized.includes("QR STESEN PULANG") ||
+        normalized === "PULANG"
+      ) {
+        return { type: "RETURN_STATION" };
+      }
+
+      if (
+        normalized.includes("BEKAS 001") ||
+        normalized.includes("BEKAS-001") ||
+        normalized.includes("BB-001") ||
+        normalized.includes("PINJAM #1")
+      ) {
+        return { type: "BORROW", containerId: "BEKAS 001" };
+      }
+
+      if (
+        normalized.includes("BEKAS 002") ||
+        normalized.includes("BEKAS-002") ||
+        normalized.includes("BB-002") ||
+        normalized.includes("PINJAM #2")
+      ) {
+        return { type: "BORROW", containerId: "BEKAS 002" };
+      }
+
+      if (
+        normalized.includes("BEKAS 003") ||
+        normalized.includes("BEKAS-003") ||
+        normalized.includes("BB-003") ||
+        normalized.includes("PINJAM #3")
+      ) {
+        return { type: "BORROW", containerId: "BEKAS 003" };
+      }
+
+      return { type: "UNKNOWN", raw: rawText };
+    }
+
+    function processScannedCode(rawText) {
+      const user = getCurrentUser();
+      if (!user) {
+        showFeedback("Sila log masuk terlebih dahulu sebelum mengimbas kod QR.", "error");
+        return;
+      }
+
+      const parsed = parseQrPayload(rawText);
+
+      if (parsed.type === "UNKNOWN") {
+        playToneFeedback("error");
+        showFeedback(`Kod QR tidak dikenali dalam sistem BungkusBalik: "${rawText}"`, "error");
+        return;
+      }
+
+      if (parsed.type === "BORROW") {
+        borrowContainer(parsed.containerId);
+      } else if (parsed.type === "RETURN_STATION") {
+        returnAllActiveContainers();
+      }
+    }
+
+    function borrowContainer(containerId) {
+      const info = CONTAINER_CATALOG[containerId];
+      if (!info) {
+        showFeedback("ID bekas tidak sah.", "error");
+        return;
+      }
+
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const alreadyBorrowed = loans.some((loan) => loan.containerId === containerId);
+      if (alreadyBorrowed) {
+        playToneFeedback("error");
+        showFeedback(`Anda sedang memegang ${containerId}. Sila pulangkan di Stesen Pulangan dahulu.`, "warning");
+        return;
+      }
+
+      updateCurrentUser((u) => {
+        u.activeLoans.push({
+          containerId: info.id,
+          location: info.location,
+          borrowedAt: new Date().toISOString()
+        });
+      });
+
+      playToneFeedback("success");
+      showFeedback(`Berjaya meminjam ${info.id} (${info.location}). Had pulangan: ${LOAN_WINDOW_HOURS} jam.`, "success");
+      renderUI();
+    }
+
+    function returnSingleContainer(containerId) {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const idx = loans.findIndex((loan) => loan.containerId === containerId);
+      if (idx === -1) {
+        showFeedback(`${containerId} tiada dalam senarai pinjaman aktif anda.`, "warning");
+        return;
+      }
+
+      updateCurrentUser((u) => {
+        u.activeLoans.splice(idx, 1);
+        u.returnedCount += 1;
+        u.plasticSaved += 1;
+        u.points += POINTS_PER_RETURN;
+      });
+
+      playToneFeedback("success");
+      showFeedback(
+        `Pemulangan ${containerId} disahkan! +${POINTS_PER_RETURN} EcoPoints dan +1 sisa plastik dielakkan.`,
+        "success"
+      );
+      renderUI();
+    }
+
+    function returnAllActiveContainers() {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      const loans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const count = loans.length;
+      if (count === 0) {
+        playToneFeedback("error");
+        showFeedback("Tiada bekas aktif yang sedang dipinjam untuk dipulangkan.", "warning");
+        return;
+      }
+
+      const earnedPoints = count * POINTS_PER_RETURN;
+
+      updateCurrentUser((u) => {
+        u.activeLoans = [];
+        u.returnedCount += count;
+        u.plasticSaved += count;
+        u.points += earnedPoints;
+      });
+
+      playToneFeedback("success");
+      showFeedback(
+        `Stesen Pulangan mengesahkan ${count} bekas dipulangkan! +${earnedPoints} EcoPoints dan +${count} sisa plastik dielakkan.`,
+        "success"
+      );
+      renderUI();
+    }
+
+    function redeemReward(cost, title, prefix) {
+      const user = getCurrentUser();
+      if (!user) return;
+
+      if (user.points < cost) {
+        playToneFeedback("error");
+        showFeedback("EcoPoints tidak mencukupi untuk tebusan ini.", "error");
+        return;
+      }
+
+      const code = `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+      updateCurrentUser((u) => {
+        u.points -= cost;
+        u.vouchers.unshift({
+          code,
+          title,
+          cost,
+          redeemedAt: new Date().toISOString()
+        });
+      });
+
+      playToneFeedback("success");
+      showFeedback(`Tebusan berjaya! Kod baucar anda: ${code} (${title}).`, "success");
+      renderUI();
+    }
+
+    // Salin kod baucar ke papan keratan dengan sokongan Clipboard API & execCommand
+    function copyVoucherCode(code) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(code)
+          .then(() => {
+            showFeedback(`Kod baucar ${code} telah disalin! Tunjukkan di kaunter kafeteria.`, "success");
+          })
+          .catch(() => {
+            fallbackCopyText(code);
+          });
+      } else {
+        fallbackCopyText(code);
+      }
+    }
+
+    function fallbackCopyText(code) {
+      const tempInput = document.createElement("input");
+      tempInput.value = code;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand("copy");
+        showFeedback(`Kod baucar ${code} telah disalin! Tunjukkan di kaunter kafeteria.`, "success");
+      } catch (err) {
+        showFeedback(`Kod baucar anda: ${code}`, "success");
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    // Pengimbas Kamera Sebenar
+    async function toggleCameraScanner() {
+      if (isCameraRunning) {
+        await stopCameraScanner();
+        return;
+      }
+
+      if (!window.Html5Qrcode) {
+        showFeedback("Pustaka pengimbas QR tidak dapat dimuatkan. Sila muat naik gambar QR.", "error");
+        return;
+      }
+
+      const readerEl = document.getElementById("qr-reader");
+      const laserEl = document.getElementById("scannerLaser");
+      readerEl.classList.add("active");
+      laserEl.style.display = "block";
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("qr-reader");
+        }
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            if (isProcessingScan) return;
+            isProcessingScan = true;
+            await stopCameraScanner();
+            processScannedCode(decodedText);
+            isProcessingScan = false;
+          },
+          () => {}
+        );
+        isCameraRunning = true;
+        document.getElementById("toggleCameraLabel").textContent = "Hentikan Kamera QR";
+      } catch (err) {
+        readerEl.classList.remove("active");
+        laserEl.style.display = "none";
+        isCameraRunning = false;
+        document.getElementById("toggleCameraLabel").textContent = "Aktifkan Kamera QR";
+        showFeedback(
+          "Kamera tidak dapat diakses. Benarkan kebenaran kamera melalui HTTPS atau muat naik gambar kod QR.",
+          "warning"
+        );
+      }
+    }
+
+    async function stopCameraScanner() {
+      const readerEl = document.getElementById("qr-reader");
+      const laserEl = document.getElementById("scannerLaser");
+      if (html5QrCode && isCameraRunning) {
+        try {
+          await html5QrCode.stop();
+        } catch (err) {
+          // Abaikan ralat hentian kamera
+        }
+      }
+      isCameraRunning = false;
+      if (readerEl) readerEl.classList.remove("active");
+      if (laserEl) laserEl.style.display = "none";
+      const labelEl = document.getElementById("toggleCameraLabel");
+      if (labelEl) labelEl.textContent = "Aktifkan Kamera QR";
+    }
+
+    // Imbasan fail gambar QR yang dimuat naik pengguna
+    async function handleQrFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+
+      if (!window.Html5Qrcode) {
+        showFeedback("Pustaka pengimbas QR tidak dapat dimuatkan. Sila muat semula halaman.", "error");
+        return;
+      }
+
+      try {
+        if (isCameraRunning) {
+          await stopCameraScanner();
+        }
+        const tempScanner = html5QrCode || new Html5Qrcode("qr-reader");
+        const decodedText = await tempScanner.scanFile(file, true);
+        processScannedCode(decodedText);
+      } catch (err) {
+        playToneFeedback("error");
+        showFeedback("Kod QR tidak dapat dibaca daripada gambar tersebut. Cuba gambar yang lebih jelas.", "error");
+      }
+    }
+
+    function getStudentTier(returnedCount) {
+      if (returnedCount >= 15) return "Campus Eco-Hero";
+      if (returnedCount >= 5) return "Green Guardian";
+      return "Eco-Starter";
+    }
+
+    function getInitials(name) {
+      const parts = (name || "BB").trim().split(/\s+/);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    // Kemas kini paparan antaramuka pengguna
+    function renderUI() {
+      const user = getCurrentUser();
+      const logoutBtn = document.getElementById("logoutBtn");
+      const authSection = document.getElementById("authSection");
+      const studentHubSection = document.getElementById("studentHubSection");
+      const navBadgeCount = document.getElementById("navBadgeCount");
+
+      const tab2LoginPrompt = document.getElementById("tab2LoginPrompt");
+      const activeLoansContainer = document.getElementById("activeLoansContainer");
+
+      const tab3LoginPrompt = document.getElementById("tab3LoginPrompt");
+      const rewardsImpactContainer = document.getElementById("rewardsImpactContainer");
+
+      if (!user) {
+        logoutBtn.style.display = "none";
+        authSection.style.display = "block";
+        studentHubSection.style.display = "none";
+        navBadgeCount.style.display = "none";
+
+        tab2LoginPrompt.style.display = "block";
+        activeLoansContainer.style.display = "none";
+
+        tab3LoginPrompt.style.display = "block";
+        rewardsImpactContainer.style.display = "none";
+        return;
+      }
+
+      const activeLoans = Array.isArray(user.activeLoans) ? user.activeLoans : [];
+      const vouchers = Array.isArray(user.vouchers) ? user.vouchers : [];
+
+      logoutBtn.style.display = "flex";
+      authSection.style.display = "none";
+      studentHubSection.style.display = "flex";
+
+      tab2LoginPrompt.style.display = "none";
+      activeLoansContainer.style.display = "flex";
+
+      tab3LoginPrompt.style.display = "none";
+      rewardsImpactContainer.style.display = "flex";
+
+      // Lencana kiraan bekas aktif di navigasi
+      if (activeLoans.length > 0) {
+        navBadgeCount.style.display = "flex";
+        navBadgeCount.textContent = String(activeLoans.length);
+      } else {
+        navBadgeCount.style.display = "none";
+      }
+
+      // Tab 1 Kad Keahlian Pelajar
+      document.getElementById("profileAvatar").textContent = getInitials(user.name);
+      document.getElementById("ecoTierBadge").textContent = getStudentTier(user.returnedCount);
+      document.getElementById("profileName").textContent = user.name;
+      document.getElementById("profileMatriks").textContent = `No. Matriks: ${user.matriks}`;
+      document.getElementById("profilePointsBig").textContent = String(user.points);
+      document.getElementById("homeActiveCount").textContent = String(activeLoans.length);
+      document.getElementById("homeReturnedCount").textContent = String(user.returnedCount);
+
+      // Bar kemajuan sasaran ganjaran
+      const targetPoints = user.points < 100 ? 100 : 250;
+      const progressPct = Math.min(100, Math.round((user.points / targetPoints) * 100));
+      document.getElementById("nextRewardLabel").textContent =
+        user.points >= 250 ? "Semua ganjaran dibuka!" : `Sasaran ganjaran: ${targetPoints} pts`;
+      document.getElementById("nextRewardPercent").textContent = `${progressPct}%`;
+      document.getElementById("ecoProgressBar").style.width = `${progressPct}%`;
+
+      // Tab 2 Bekas Aktif
+      if (activeLoans.length === 0) {
+        activeLoansContainer.innerHTML = `
+          <div class="bg-white border border-emerald-100 rounded-3xl p-7 text-center flex flex-col items-center gap-2.5 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-teal-700 flex items-center justify-center">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+            </div>
+            <div class="text-sm font-bold text-slate-800">Tiada Bekas Aktif</div>
+            <p class="text-xs text-slate-500 leading-relaxed max-w-[260px]">
+              Imbas <strong class="text-slate-700">BEKAS 001</strong>, <strong class="text-slate-700">BEKAS 002</strong>, atau <strong class="text-slate-700">BEKAS 003</strong> di tab pertama untuk memulakan pinjaman.
+            </p>
+            <button onclick="switchTab(1)" class="mt-1 bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition cursor-pointer">
+              Pergi ke Pengimbas QR
+            </button>
+          </div>
+        `;
+      } else {
+        activeLoansContainer.innerHTML = activeLoans
+          .map((loan) => {
+            const timer = getRemainingStats(loan.borrowedAt);
+            const barColor = timer.overdue ? "bg-red-500" : timer.pct < 25 ? "bg-amber-500" : "bg-emerald-500";
+            return `
+              <div class="border border-emerald-100 rounded-3xl p-4 bg-white shadow-sm flex flex-col gap-3">
+                <div class="flex justify-between items-center gap-2">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-teal-800 font-extrabold text-xs flex items-center justify-center">
+                      BB
+                    </div>
+                    <div>
+                      <span class="text-sm font-extrabold text-slate-900 block">${escapeHtml(loan.containerId)}</span>
+                      <span class="text-[11px] text-slate-500">${escapeHtml(loan.location)}</span>
+                    </div>
+                  </div>
+                  <button onclick="returnSingleContainer('${escapeHtml(loan.containerId)}')"
+                    class="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 active:scale-95 transition text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-sm cursor-pointer">
+                    Sahkan Pulangan
+                  </button>
+                </div>
+
+                <!-- Bar Pemasa 24 Jam -->
+                <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                  <div class="flex justify-between items-center text-[11px] mb-1.5">
+                    <span class="text-slate-500">Pinjam: <strong class="text-slate-700">${escapeHtml(formatDateTime(loan.borrowedAt))}</strong></span>
+                    <span class="font-bold ${timer.overdue ? "text-red-600" : "text-teal-700"}">${escapeHtml(timer.label)}</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${timer.pct}%;"></div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Tab 3 Impak & Ganjaran
+      document.getElementById("impactReturned").textContent = String(user.returnedCount);
+      document.getElementById("impactPlastic").textContent = `${user.plasticSaved} unit`;
+      document.getElementById("rewardCurrentPoints").textContent = String(user.points);
+
+      document.getElementById("redeem100Btn").disabled = user.points < 100;
+      document.getElementById("redeem250Btn").disabled = user.points < 250;
+
+      const voucherListEl = document.getElementById("voucherList");
+      if (vouchers.length === 0) {
+        voucherListEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">Belum ada baucar ditebus.</div>`;
+      } else {
+        voucherListEl.innerHTML = vouchers
+          .map(
+            (v) => `
+            <div class="voucher-ticket border border-emerald-200 rounded-2xl px-4 py-3 text-xs flex justify-between items-center gap-2 shadow-xs">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <strong class="text-teal-900 font-extrabold tracking-wide">${escapeHtml(v.code)}</strong>
+                  <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">AKTIF</span>
+                </div>
+                <span class="text-slate-600 block mt-0.5">${escapeHtml(v.title)}</span>
+              </div>
+              <button onclick="copyVoucherCode('${escapeHtml(v.code)}')"
+                class="bg-white hover:bg-emerald-50 border border-emerald-200 text-teal-800 font-bold text-[11px] px-2.5 py-1.5 rounded-lg transition cursor-pointer shrink-0">
+                Salin
+              </button>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    // Kemas kini pemasa undur setiap saat apabila ada bekas aktif
+    window.addEventListener("load", () => {
+      renderUI();
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+      }
+      countdownInterval = setInterval(() => {
+        const user = getCurrentUser();
+        const tab2El = document.getElementById("tab2");
+        const isTab2Visible = tab2El && tab2El.style.display !== "none";
+        if (user && Array.isArray(user.activeLoans) && user.activeLoans.length > 0 && isTab2Visible) {
+          renderUI();
+        }
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
